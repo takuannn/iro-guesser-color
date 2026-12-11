@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Iro-Guesser</title>
   <meta name="description" content="日本の伝統色（JIS慣用色名）の色名をヒントに16色カルタから元の色を当てるカラークイズ「Iro-Guesser」" />
-  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="style.css?v=3" />
 </head>
 <body>
   <div class="app-shell">
@@ -28,7 +28,7 @@
 
       <!-- プレイ＆答え合わせ統一画面 -->
       <section id="screen-play" class="play-section is-guessing">
-        <!-- 色名出題 ＆ 答え合わせステージ -->
+        <!-- 色名出題 ＆ 答え合わせステージ（中央揃え・サイズ維持） -->
         <div class="stage-box">
           <div id="stage-guess" class="stage-guess">
             <div id="target-color-name" class="target-color-name">---</div>
@@ -42,11 +42,11 @@
           </div>
 
           <div id="stage-reveal" class="stage-reveal hidden">
-            <div id="reveal-swatch" class="reveal-swatch"></div>
-            <div class="reveal-color-meta">
-              <div id="reveal-color-title" class="reveal-color-title">---</div>
-              <div id="reveal-color-sub" class="reveal-color-sub">---</div>
-              <div id="reveal-timeout-note" class="reveal-timeout-note hidden">未選択（TIME UP）</div>
+            <div id="reveal-color-title" class="reveal-color-title">---</div>
+            <div class="reveal-swatch-row">
+              <span id="reveal-swatch" class="reveal-swatch"></span>
+              <span id="reveal-color-sub" class="reveal-color-sub">---</span>
+              <span id="reveal-timeout-note" class="reveal-timeout-note hidden">未選択（TIME UP）</span>
             </div>
           </div>
         </div>
@@ -132,18 +132,20 @@
         </div>
 
         <!-- リザルト操作エリア（2段構成：もう一度 ／ Xでシェア・🕒・🏆） -->
-        <button id="btn-play-again" type="button" class="btn-primary btn-final-main">もう一度</button>
+        <div class="final-actions-col">
+          <button id="btn-play-again" type="button" class="btn-primary btn-final-main">もう一度</button>
 
-        <div class="final-bottom-row">
-          <a
-            id="btn-share-x"
-            class="btn-share-x btn-final-share"
-            href="https://twitter.com/intent/tweet"
-            target="_blank"
-            rel="noopener noreferrer"
-          >Xでシェア</a>
-          <button id="btn-open-history" type="button" class="btn-final-icon" aria-label="履歴" title="履歴">🕒</button>
-          <button id="btn-open-ranking" type="button" class="btn-final-icon" aria-label="世界ランク" title="世界ランク">🏆</button>
+          <div class="final-bottom-row">
+            <a
+              id="btn-share-x"
+              class="btn-share-x btn-final-share"
+              href="https://twitter.com/intent/tweet"
+              target="_blank"
+              rel="noopener noreferrer"
+            >Xでシェア</a>
+            <button id="btn-open-history" type="button" class="btn-final-icon" aria-label="履歴" title="履歴">🕒</button>
+            <button id="btn-open-ranking" type="button" class="btn-final-icon" aria-label="世界ランク" title="世界ランク">🏆</button>
+          </div>
         </div>
       </section>
     </main>
@@ -162,11 +164,11 @@
         <button id="btn-history-back" type="button" class="history-back-btn">← 履歴一覧に戻る</button>
         <div class="stage-box">
           <div class="stage-reveal">
-            <div id="history-detail-swatch" class="reveal-swatch"></div>
-            <div class="reveal-color-meta">
-              <div id="history-detail-title" class="reveal-color-title">---</div>
-              <div id="history-detail-sub" class="reveal-color-sub">---</div>
-              <div id="history-detail-timeout-note" class="reveal-timeout-note hidden">未選択（TIME UP）</div>
+            <div id="history-detail-title" class="reveal-color-title">---</div>
+            <div class="reveal-swatch-row">
+              <span id="history-detail-swatch" class="reveal-swatch"></span>
+              <span id="history-detail-sub" class="reveal-color-sub">---</span>
+              <span id="history-detail-timeout-note" class="reveal-timeout-note hidden">未選択（TIME UP）</span>
             </div>
           </div>
         </div>
@@ -212,9 +214,9 @@
     </div>
   </div>
 
-  <script src="colors.js?v=2"></script>
-  <script src="firebase-config.js?v=2"></script>
-  <script src="ranking.js?v=2"></script>
-  <script src="app.js?v=2"></script>
+  <script src="colors.js?v=3"></script>
+  <script src="firebase-config.js?v=3"></script>
+  <script src="ranking.js?v=3"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

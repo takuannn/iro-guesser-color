@@ -134,6 +134,17 @@
     rankingFetchToken: 0,
   };
 
+  // --- 0.1s単位タイム丸め・表記ヘルパー ---
+  function normalizeClearTimeSec(val) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return 0;
+    return Math.min(90.0, Math.max(0, Math.round(num * 10) / 10));
+  }
+
+  function formatTimeLabel(val) {
+    return `TIME：${normalizeClearTimeSec(val).toFixed(1)} s`;
+  }
+
   // --- ルビ描画ヘルパー（すべての漢字に安全に<ruby><rt>を付与） ---
   function renderRuby(el, itemOrText, fallbackKana) {
     if (!el) return;
@@ -323,7 +334,7 @@
   function calculateColorRoundScore(targetColor, chosenColor, elapsedSec = 0) {
     const rawSec = Math.min(
       TIME_LIMIT_SEC,
-      Math.max(0, Number(elapsedSec) || 0)
+      Math.max(0, Math.round((Number(elapsedSec) || 0) * 10) / 10)
     );
     if (!chosenColor) {
       return {
@@ -542,9 +553,12 @@
     const rawElapsed = timedOut
       ? TIME_LIMIT_SEC
       : typeof options.elapsedSec === "number" && Number.isFinite(options.elapsedSec)
-        ? Math.max(0, options.elapsedSec)
+        ? Math.min(TIME_LIMIT_SEC, Math.max(0, Math.round(options.elapsedSec * 10) / 10))
         : state.roundStartTime > 0
-          ? Math.max(0, (performance.now() - state.roundStartTime) / 1000)
+          ? Math.min(
+              TIME_LIMIT_SEC,
+              Math.max(0, Math.round(((performance.now() - state.roundStartTime) / 1000) * 10) / 10)
+            )
           : 0;
 
     const calc = calculateColorRoundScore(target, chosenItem, rawElapsed);
@@ -706,11 +720,6 @@
     rankingLockedWrap.classList.remove("hidden");
   }
 
-  function formatClearTimeSec(val) {
-    const sec = Math.min(90, Math.max(0, Math.ceil(Number(val) || 0)));
-    return sec;
-  }
-
   async function renderFinalScreen(record, isNewRecord) {
     stopRoundTimer();
     state.phase = "final";
@@ -722,12 +731,12 @@
     screenPlay.classList.add("hidden");
     screenFinal.classList.remove("hidden");
 
-    const clearTime = formatClearTimeSec(record.clearTime);
+    const clearTime = normalizeClearTimeSec(record.clearTime);
 
     badgeNewRecord.classList.toggle("hidden", !isNewRecord);
     finalTotal.textContent = record.totalScore.toLocaleString();
     if (finalClearTime) {
-      finalClearTime.textContent = `タイム ${clearTime}s`;
+      finalClearTime.textContent = formatTimeLabel(clearTime);
     }
     const pct = Math.min(100, (record.totalScore / MAX_TOTAL_SCORE) * 100);
     finalBarFill.style.width = `${pct}%`;
@@ -831,7 +840,9 @@
       }
     } else {
       const regTime =
-        typeof weekReg.clearTime === "number" ? ` · ${weekReg.clearTime}s` : "";
+        typeof weekReg.clearTime === "number"
+          ? ` · ${formatTimeLabel(weekReg.clearTime)}`
+          : "";
       rankingAutoText.textContent = `今週の世界ランキング登録済み（登録名：${
         weekReg.name
       } ／ 最高 ${Number(weekReg.score || 0).toLocaleString()} pt${regTime}）`;
@@ -842,13 +853,10 @@
     const rank = getRankInfo(state.totalScore);
     const rounds = state.history.map((item) => ({ ...item }));
     const totalRawSec = rounds.reduce(
-      (sum, r) => sum + (Number(r.rawElapsedSec ?? r.elapsedSec) || 0),
+      (sum, r) => sum + normalizeClearTimeSec(r.rawElapsedSec ?? r.elapsedSec),
       0
     );
-    const clearTime = Math.min(
-      TOTAL_ROUNDS * TIME_LIMIT_SEC,
-      Math.max(0, Math.ceil(totalRawSec))
-    );
+    const clearTime = normalizeClearTimeSec(totalRawSec);
     const gameEntry = {
       playedAt: Date.now(),
       totalScore: state.totalScore,
@@ -895,7 +903,7 @@
     const elapsedSec =
       typeof rawRound.elapsedSec === "number" &&
       Number.isFinite(rawRound.elapsedSec)
-        ? Math.min(TIME_LIMIT_SEC, Math.max(0, rawRound.elapsedSec))
+        ? normalizeClearTimeSec(rawRound.elapsedSec)
         : TIME_LIMIT_SEC;
     const isUnselectedTimeout = Boolean(rawRound.isUnselectedTimeout) || !guessHex;
     const isPerfect = Boolean(rawRound.isPerfect) || score === MAX_ROUND_SCORE;
@@ -983,7 +991,9 @@
       rankPill.className = "history-rank-pill";
       rankPill.textContent = game.rankTitle || "---";
       const timeSuffix =
-        typeof game.clearTime === "number" ? ` · ${game.clearTime}s` : "";
+        typeof game.clearTime === "number"
+          ? ` · ${formatTimeLabel(game.clearTime)}`
+          : "";
       const totalEl = document.createElement("span");
       totalEl.className = "history-total";
       totalEl.textContent = `${Number(game.totalScore || 0).toLocaleString()} pt${timeSuffix}`;
@@ -1124,7 +1134,7 @@
 
       const timeStr =
         typeof entry.clearTime === "number" && Number.isFinite(entry.clearTime)
-          ? ` · ${Math.max(0, Math.round(entry.clearTime))}s`
+          ? ` · ${formatTimeLabel(entry.clearTime)}`
           : "";
       const scoreEl = document.createElement("span");
       scoreEl.className = "ranking-user-score";
@@ -1212,7 +1222,7 @@
     const res = await Ranking.submitWeeklyRanking({
       name: safeName,
       score: state.latestRecord.totalScore,
-      clearTime: formatClearTimeSec(state.latestRecord.clearTime),
+      clearTime: normalizeClearTimeSec(state.latestRecord.clearTime),
       title: state.latestRecord.rankTitle || "特級Iro-Guesser",
     });
 
@@ -1249,6 +1259,8 @@
     RANK_QUALIFY_SCORE,
     RECENT_MAX_BY_DIFF,
     VALID_POOL,
+    normalizeClearTimeSec,
+    formatTimeLabel,
     createGameSession,
     calculateColorRoundScore,
     getRankInfo,
