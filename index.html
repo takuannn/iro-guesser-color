@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Iro-Guesser</title>
   <meta name="description" content="日本の伝統色（JIS慣用色名）の色名をヒントに16色カルタから元の色を当てるカラークイズ「Iro-Guesser」" />
-  <link rel="stylesheet" href="style.css?v=1" />
+  <link rel="stylesheet" href="style.css?v=2" />
 </head>
 <body>
   <div class="app-shell">
@@ -37,7 +37,7 @@
               <div class="timer-bar-track">
                 <div id="timer-bar-fill" class="timer-bar-fill" style="width: 100%"></div>
               </div>
-              <span id="timer-text" class="timer-text">15.0s</span>
+              <span id="timer-text" class="timer-text">30.0s</span>
             </div>
           </div>
 
@@ -51,7 +51,7 @@
           </div>
         </div>
 
-        <!-- 答え合わせ詳細スコア・内訳ピル・密着比較チップ -->
+        <!-- 答え合わせスコア ＆ 密着比較チップ -->
         <div id="preview-reveal" class="preview-reveal-wrap hidden">
           <div class="reveal-score-row">
             <div class="reveal-score-top">
@@ -59,10 +59,6 @@
               <span class="round-score-unit">pt</span>
               <span id="badge-perfect" class="badge-perfect is-gold hidden">PERFECT!</span>
               <span id="badge-timeup" class="badge-timeup hidden">TIME UP</span>
-            </div>
-            <div id="reveal-breakdown-pills" class="reveal-breakdown-pills">
-              <span id="pill-color-bonus" class="score-pill score-pill-color">色ボーナス 0pt</span>
-              <span id="pill-time-bonus" class="score-pill score-pill-time">時間ボーナス 0pt (15.0s)</span>
             </div>
           </div>
           <div class="compare-joined" aria-label="あなたの色と正解の色の比較">
@@ -94,6 +90,7 @@
           <div class="final-score-line">
             <span id="final-total" class="final-total">0</span>
             <span class="final-max">/ 15,000 pt</span>
+            <span id="final-clear-time" class="final-clear-time"></span>
           </div>
           <div class="final-bar-track">
             <div id="final-bar-fill" class="final-bar-fill" style="width: 0%"></div>
@@ -182,10 +179,6 @@
               <span id="history-detail-perfect" class="badge-perfect is-gold hidden">PERFECT!</span>
               <span id="history-detail-timeup" class="badge-timeup hidden">TIME UP</span>
             </div>
-            <div class="reveal-breakdown-pills">
-              <span id="history-pill-color-bonus" class="score-pill score-pill-color">色ボーナス 0pt</span>
-              <span id="history-pill-time-bonus" class="score-pill score-pill-time">時間ボーナス 0pt (15.0s)</span>
-            </div>
           </div>
           <div class="compare-joined" aria-label="あなたの色と正解の色の比較">
             <div id="history-chip-guess" class="compare-half">
@@ -219,9 +212,9 @@
     </div>
   </div>
 
-  <script src="colors.js?v=1"></script>
-  <script src="firebase-config.js?v=1"></script>
-  <script src="ranking.js?v=1"></script>
-  <script src="app.js?v=1"></script>
+  <script src="colors.js?v=2"></script>
+  <script src="firebase-config.js?v=2"></script>
+  <script src="ranking.js?v=2"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

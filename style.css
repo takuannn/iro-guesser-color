@@ -1285,6 +1285,67 @@ body {
   color: var(--text-muted);
 }
 
+/* Ruby & Clear Time Styles */
+ruby {
+  ruby-align: center;
+}
+
+rt {
+  font-size: 0.52em;
+  font-weight: 700;
+  color: var(--text-secondary);
+  letter-spacing: 0.01em;
+  line-height: 1.05;
+}
+
+.target-color-name {
+  line-height: 1.45;
+}
+
+.target-color-name rt {
+  font-size: 11px;
+  color: var(--text-secondary);
+  letter-spacing: 0.02em;
+}
+
+.reveal-color-title {
+  line-height: 1.45;
+}
+
+.karuta-name {
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.45;
+}
+
+.karuta-name rt {
+  font-size: 7.5px;
+  color: inherit;
+  opacity: 0.92;
+}
+
+.final-color-name {
+  line-height: 1.5;
+}
+
+.final-color-name rt,
+.history-color-name rt {
+  font-size: 7.5px;
+}
+
+.history-color-name {
+  line-height: 1.45;
+}
+
+.final-clear-time {
+  margin-left: auto;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* Mobile Compact Fit (375x667 / 375x700 1-screen zero scroll) */
 @media (max-width: 480px) {
   .app-shell {

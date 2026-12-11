@@ -2,27 +2,30 @@
   "use strict";
 
   const TOTAL_ROUNDS = 3;
-  const TIME_LIMIT_SEC = 15.0;
-  const SPEED_GRACE_SEC = 2.0;
-  const SPEED_ZERO_SEC = 12.0;
+  const TIME_LIMIT_SEC = 30.0;
   const MAX_ROUND_SCORE = 5000;
   const MAX_TOTAL_SCORE = TOTAL_ROUNDS * MAX_ROUND_SCORE;
   const RANK_QUALIFY_SCORE = 13000;
   const MAX_HISTORY_ITEMS = 10;
-  const RECENT_COLORS_MAX = 18;
+  const RECENT_MAX_BY_DIFF = {
+    beginner: 12,
+    intermediate: 24,
+    advanced: 20,
+  };
 
-  const HISTORY_STORAGE_KEY = "iro_guesser_colors_history";
-  const RECENT_COLORS_STORAGE_KEY = "iro_guesser_colors_recent_ids";
+  const HISTORY_STORAGE_KEY = "iro_guesser_colors_v2_history";
+  const RECENT_COLORS_STORAGE_KEY = "iro_guesser_colors_v2_recent_diff";
   const PLAYER_NAME_STORAGE_KEY = "iro_guesser_colors_player_name";
   const PUBLIC_URL = "https://takuannn.github.io/iro-guesser-color/";
 
   const {
     COLORS,
+    DIFFICULTY_ORDER,
     rgbToOklab,
     oklabDeltaE,
     shuffleFisherYates,
     getValidColorPool,
-    generateKarutaPalette,
+    createColorGameSession,
   } = window.IroGuesserColors;
 
   const Ranking = window.IroGuesserRanking;
@@ -53,8 +56,6 @@
   const roundScoreNum = document.getElementById("round-score-num");
   const badgePerfect = document.getElementById("badge-perfect");
   const badgeTimeup = document.getElementById("badge-timeup");
-  const pillColorBonus = document.getElementById("pill-color-bonus");
-  const pillTimeBonus = document.getElementById("pill-time-bonus");
   const chipGuess = document.getElementById("chip-guess");
   const chipGuessVal = document.getElementById("chip-guess-val");
   const chipTarget = document.getElementById("chip-target");
@@ -66,6 +67,7 @@
   // 最終リザルトDOM
   const badgeNewRecord = document.getElementById("badge-new-record");
   const finalTotal = document.getElementById("final-total");
+  const finalClearTime = document.getElementById("final-clear-time");
   const finalBarFill = document.getElementById("final-bar-fill");
   const finalRankTitle = document.getElementById("final-rank-title");
   const finalList = document.getElementById("final-list");
@@ -100,8 +102,6 @@
   const historyDetailScore = document.getElementById("history-detail-score");
   const historyDetailPerfect = document.getElementById("history-detail-perfect");
   const historyDetailTimeup = document.getElementById("history-detail-timeup");
-  const historyPillColorBonus = document.getElementById("history-pill-color-bonus");
-  const historyPillTimeBonus = document.getElementById("history-pill-time-bonus");
   const historyChipGuess = document.getElementById("history-chip-guess");
   const historyChipGuessVal = document.getElementById("history-chip-guess-val");
   const historyChipTarget = document.getElementById("history-chip-target");
@@ -119,6 +119,7 @@
 
   const state = {
     phase: "guessing", // "guessing" | "revealed" | "final"
+    roundsPlan: [],
     deck: [],
     roundIndex: 0,
     totalScore: 0,
@@ -133,92 +134,118 @@
     rankingFetchToken: 0,
   };
 
-  // --- 出題プール・Fisher-Yates均等抽選 ＆ 直近18色クールダウン ---
-  function loadRecentColorIds() {
+  // --- ルビ描画ヘルパー（すべての漢字に安全に<ruby><rt>を付与） ---
+  function renderRuby(el, itemOrText, fallbackKana) {
+    if (!el) return;
+    el.innerHTML = "";
+    if (Array.isArray(itemOrText)) {
+      for (const seg of itemOrText) {
+        if (Array.isArray(seg) && seg.length >= 2) {
+          const ruby = document.createElement("ruby");
+          ruby.appendChild(document.createTextNode(String(seg[0])));
+          const rt = document.createElement("rt");
+          rt.textContent = String(seg[1]);
+          ruby.appendChild(rt);
+          el.appendChild(ruby);
+        } else {
+          el.appendChild(document.createTextNode(String(seg || "")));
+        }
+      }
+      return;
+    }
+    const text = String(itemOrText || "");
+    const kana = String(fallbackKana || "");
+    if (kana && /[一-龯々ヶ]/.test(text)) {
+      const ruby = document.createElement("ruby");
+      ruby.appendChild(document.createTextNode(text));
+      const rt = document.createElement("rt");
+      rt.textContent = kana;
+      ruby.appendChild(rt);
+      el.appendChild(ruby);
+      return;
+    }
+    el.textContent = text;
+  }
+
+  function renderColorNameRuby(el, colorObj) {
+    if (!el || !colorObj) return;
+    if (Array.isArray(colorObj.ruby)) {
+      renderRuby(el, colorObj.ruby);
+    } else {
+      renderRuby(el, colorObj.name, colorObj.kana);
+    }
+  }
+
+  // --- 難易度別クールダウン ＆ 3問セッション生成 ---
+  function emptyRecentMap() {
+    return { beginner: [], intermediate: [], advanced: [] };
+  }
+
+  function loadRecentByDiff() {
+    const out = emptyRecentMap();
     try {
       const raw = window.localStorage.getItem(RECENT_COLORS_STORAGE_KEY);
-      if (!raw) return [];
+      if (!raw) return out;
       const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return [];
-      const seen = new Set();
-      const cleaned = [];
-      for (const item of parsed) {
-        const cid = String(item || "").trim();
-        if (cid && !seen.has(cid)) {
-          seen.add(cid);
-          cleaned.push(cid);
-          if (cleaned.length >= RECENT_COLORS_MAX) break;
+      if (!parsed || typeof parsed !== "object") return out;
+      for (const diff of DIFFICULTY_ORDER) {
+        const arr = Array.isArray(parsed[diff]) ? parsed[diff] : [];
+        const maxLen = RECENT_MAX_BY_DIFF[diff] || 12;
+        const seen = new Set();
+        for (const item of arr) {
+          const cid = String(item || "").trim();
+          if (cid && !seen.has(cid)) {
+            seen.add(cid);
+            out[diff].push(cid);
+            if (out[diff].length >= maxLen) break;
+          }
         }
       }
-      return cleaned;
+      return out;
     } catch (_err) {
-      return [];
+      return emptyRecentMap();
     }
   }
 
-  function saveRecentColorIds(ids) {
+  function saveRecentByDiff(recentMap) {
+    const out = emptyRecentMap();
+    for (const diff of DIFFICULTY_ORDER) {
+      const arr = Array.isArray(recentMap && recentMap[diff]) ? recentMap[diff] : [];
+      const maxLen = RECENT_MAX_BY_DIFF[diff] || 12;
+      const seen = new Set();
+      for (const item of arr) {
+        const cid = String(item || "").trim();
+        if (cid && !seen.has(cid)) {
+          seen.add(cid);
+          out[diff].push(cid);
+          if (out[diff].length >= maxLen) break;
+        }
+      }
+    }
     try {
-      const seen = new Set();
-      const cleaned = [];
-      for (const item of Array.isArray(ids) ? ids : []) {
-        const cid = String(item || "").trim();
-        if (cid && !seen.has(cid)) {
-          seen.add(cid);
-          cleaned.push(cid);
-          if (cleaned.length >= RECENT_COLORS_MAX) break;
-        }
-      }
-      window.localStorage.setItem(
-        RECENT_COLORS_STORAGE_KEY,
-        JSON.stringify(cleaned)
-      );
-      return cleaned;
+      window.localStorage.setItem(RECENT_COLORS_STORAGE_KEY, JSON.stringify(out));
     } catch (_err) {
-      return [];
+      // ignore storage errors
     }
+    return out;
   }
 
-  function recordRecentColorId(id) {
+  function recordRecentColorId(id, difficulty) {
     const cid = String(id || "").trim();
-    if (!cid) return [];
-    const current = loadRecentColorIds().filter((c) => c !== cid);
-    return saveRecentColorIds([cid, ...current]);
+    const diff = difficulty || (COLOR_BY_ID.get(cid) && COLOR_BY_ID.get(cid).difficulty);
+    if (!cid || !DIFFICULTY_ORDER.includes(diff)) return loadRecentByDiff();
+    const current = loadRecentByDiff();
+    current[diff] = [cid, ...current[diff].filter((c) => c !== cid)];
+    return saveRecentByDiff(current);
   }
 
-  function createRandomDeck(options = {}) {
-    const rng = typeof options.rng === "function" ? options.rng : Math.random;
-    const sourcePool = Array.isArray(options.pool)
-      ? options.pool
-      : VALID_POOL;
-    const validIds = new Set(sourcePool.map((c) => c.id));
-    const rawRecent = Array.isArray(options.recentIds)
-      ? options.recentIds
-      : loadRecentColorIds();
-    const recent = [];
-    const recentSet = new Set();
-
-    for (const id of rawRecent) {
-      const cid = String(id || "").trim();
-      if (validIds.has(cid) && !recentSet.has(cid)) {
-        recentSet.add(cid);
-        recent.push(cid);
-        if (recent.length >= RECENT_COLORS_MAX) break;
-      }
-    }
-
-    const fresh = shuffleFisherYates(
-      sourcePool.filter((c) => !recentSet.has(c.id)),
-      rng
-    );
-    const byId = new Map(sourcePool.map((c) => [c.id, c]));
-    const oldestFirstRecent = recent
-      .slice()
-      .reverse()
-      .map((cid) => byId.get(cid))
-      .filter(Boolean);
-
-    const ordered = [...fresh, ...oldestFirstRecent];
-    return ordered.slice(0, TOTAL_ROUNDS);
+  function createGameSession(options = {}) {
+    const recentByDiff = options.recentByDiff || loadRecentByDiff();
+    return createColorGameSession({
+      rng: typeof options.rng === "function" ? options.rng : Math.random,
+      pool: Array.isArray(options.pool) ? options.pool : VALID_POOL,
+      recentByDiff,
+    });
   }
 
   // --- 直近10ゲーム履歴・自己ベスト永続化 ---
@@ -283,7 +310,7 @@
     }
   }
 
-  // --- 色変換 ＆ 採点ロジック ---
+  // --- 色変換 ＆ 採点ロジック（色のみ5,000点満点） ---
   function rgbStr(rgb) {
     return `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`;
   }
@@ -294,16 +321,15 @@
   }
 
   function calculateColorRoundScore(targetColor, chosenColor, elapsedSec = 0) {
-    const clampedSec = Math.min(
+    const rawSec = Math.min(
       TIME_LIMIT_SEC,
-      Math.max(0, Math.round((Number(elapsedSec) || 0) * 10) / 10)
+      Math.max(0, Number(elapsedSec) || 0)
     );
     if (!chosenColor) {
       return {
         score: 0,
-        colorBonus: 0,
-        timeBonus: 0,
         elapsedSec: TIME_LIMIT_SEC,
+        rawElapsedSec: TIME_LIMIT_SEC,
         isExact: false,
         isPerfect: false,
         isUnselectedTimeout: true,
@@ -313,48 +339,21 @@
 
     const isExact = chosenColor.id === targetColor.id;
     const deltaE = isExact ? 0 : oklabDeltaE(targetColor.rgb, chosenColor.rgb);
-    let colorBonus = 4500;
+    let score = MAX_ROUND_SCORE;
     if (!isExact) {
       const norm = Math.min(1, deltaE / 0.38);
-      colorBonus = Math.round(450 + 3500 * Math.pow(1 - norm, 1.25));
+      score = Math.round(500 + 3900 * Math.pow(1 - norm, 1.25));
     }
-
-    let timeFactor = 0.0;
-    if (clampedSec <= SPEED_GRACE_SEC) {
-      timeFactor = 1.0;
-    } else if (clampedSec < SPEED_ZERO_SEC) {
-      timeFactor =
-        (SPEED_ZERO_SEC - clampedSec) / (SPEED_ZERO_SEC - SPEED_GRACE_SEC);
-    }
-    const timeBonus = Math.round(500 * timeFactor * (colorBonus / 4500));
-    const score = colorBonus + timeBonus;
 
     return {
       score,
-      colorBonus,
-      timeBonus,
-      elapsedSec: clampedSec,
+      elapsedSec: rawSec,
+      rawElapsedSec: rawSec,
       isExact,
-      isPerfect: score === MAX_ROUND_SCORE,
+      isPerfect: isExact && score === MAX_ROUND_SCORE,
       isUnselectedTimeout: false,
       deltaE,
     };
-  }
-
-  function applyScoreBreakdownPills(colorEl, timeEl, detail) {
-    if (!colorEl || !timeEl) return;
-    const cb = Math.max(0, Math.round(Number(detail.colorBonus) || 0));
-    const tb = Math.max(0, Math.round(Number(detail.timeBonus) || 0));
-    const sec = Math.min(
-      TIME_LIMIT_SEC,
-      Math.max(0, Math.round((Number(detail.elapsedSec) || 0) * 10) / 10)
-    );
-
-    colorEl.textContent = `色ボーナス ${cb.toLocaleString()}pt`;
-    colorEl.classList.toggle("is-exact", Boolean(detail.isExact) || cb >= 4500);
-
-    timeEl.textContent = `時間ボーナス ${tb.toLocaleString()}pt (${sec.toFixed(1)}s)`;
-    timeEl.classList.toggle("is-bonus", tb > 0);
   }
 
   function getRankInfo(totalScore) {
@@ -391,7 +390,7 @@
     };
   }
 
-  // --- 15秒カウントダウンタイマー ---
+  // --- 30秒カウントダウンタイマー ---
   function stopRoundTimer() {
     if (state.timerRafId !== null) {
       cancelAnimationFrame(state.timerRafId);
@@ -490,13 +489,14 @@
 
   function startRound() {
     stopRoundTimer();
-    const target = state.deck[state.roundIndex];
-    if (!target) return;
+    const roundPlan = state.roundsPlan[state.roundIndex];
+    if (!roundPlan || !roundPlan.target) return;
 
+    const target = roundPlan.target;
     state.phase = "guessing";
     state.currentTarget = target;
     state.selectedPaletteIndex = null;
-    state.paletteItems = generateKarutaPalette(target, VALID_POOL, Math.random);
+    state.paletteItems = roundPlan.paletteItems.slice();
 
     updateHeader();
     appCard.classList.remove("is-final");
@@ -509,13 +509,13 @@
     previewReveal.classList.add("hidden");
     revealTimeoutNote.classList.add("hidden");
 
-    targetColorName.textContent = target.name;
+    renderColorNameRuby(targetColorName, target);
     renderPaletteButtons();
 
     btnAction.textContent = "色を選択してください";
     btnAction.disabled = true;
 
-    recordRecentColorId(target.id);
+    recordRecentColorId(target.id, target.difficulty);
     startRoundTimer();
   }
 
@@ -554,6 +554,8 @@
       id: target.id,
       name: target.name,
       kana: target.kana,
+      ruby: target.ruby,
+      difficulty: target.difficulty,
       hex: target.hex,
       rgb: { ...target.rgb },
       guessId: chosenItem ? chosenItem.id : null,
@@ -561,9 +563,8 @@
       guessHex: chosenItem ? chosenItem.hex : null,
       guessRgb: chosenItem ? { ...chosenItem.rgb } : null,
       score: calc.score,
-      colorBonus: calc.colorBonus,
-      timeBonus: calc.timeBonus,
       elapsedSec: calc.elapsedSec,
+      rawElapsedSec: calc.rawElapsedSec,
       isExact: calc.isExact,
       isPerfect: calc.isPerfect,
       isUnselectedTimeout: calc.isUnselectedTimeout,
@@ -576,14 +577,13 @@
     previewReveal.classList.remove("hidden");
 
     revealSwatch.style.backgroundColor = target.hex;
-    revealColorTitle.textContent = `${target.name}（${target.kana}）`;
+    renderColorNameRuby(revealColorTitle, target);
     revealColorSub.textContent = target.hex;
     revealTimeoutNote.classList.toggle("hidden", !calc.isUnselectedTimeout);
 
     roundScoreNum.textContent = calc.score.toLocaleString();
     badgePerfect.classList.toggle("hidden", !calc.isPerfect);
     badgeTimeup.classList.toggle("hidden", !calc.isUnselectedTimeout);
-    applyScoreBreakdownPills(pillColorBonus, pillTimeBonus, calc);
 
     if (chosenItem) {
       chipGuess.style.backgroundColor = rgbStr(chosenItem.rgb);
@@ -599,7 +599,7 @@
     chipTarget.style.color = getContrastTextColor(target.rgb);
     chipTargetVal.textContent = target.hex;
 
-    // 16色カルタの一斉めくり（和色名・よみがな表示 ＋ 正解・選択ハイライト）
+    // 16色カルタの一斉めくり（全漢字ルビ表示 ＋ 正解・選択ハイライト）
     paletteGrid.classList.add("is-revealed");
     Array.from(paletteGrid.children).forEach((btn, idx) => {
       const item = state.paletteItems[idx];
@@ -615,11 +615,8 @@
       labelWrap.className = "karuta-label";
       const nameEl = document.createElement("span");
       nameEl.className = "karuta-name";
-      nameEl.textContent = item.name;
-      const kanaEl = document.createElement("span");
-      kanaEl.className = "karuta-kana";
-      kanaEl.textContent = item.kana;
-      labelWrap.append(nameEl, kanaEl);
+      renderColorNameRuby(nameEl, item);
+      labelWrap.appendChild(nameEl);
       btn.appendChild(labelWrap);
 
       if (item.id === target.id) {
@@ -709,6 +706,11 @@
     rankingLockedWrap.classList.remove("hidden");
   }
 
+  function formatClearTimeSec(val) {
+    const sec = Math.min(90, Math.max(0, Math.ceil(Number(val) || 0)));
+    return sec;
+  }
+
   async function renderFinalScreen(record, isNewRecord) {
     stopRoundTimer();
     state.phase = "final";
@@ -720,14 +722,20 @@
     screenPlay.classList.add("hidden");
     screenFinal.classList.remove("hidden");
 
+    const clearTime = formatClearTimeSec(record.clearTime);
+
     badgeNewRecord.classList.toggle("hidden", !isNewRecord);
     finalTotal.textContent = record.totalScore.toLocaleString();
+    if (finalClearTime) {
+      finalClearTime.textContent = `タイム ${clearTime}s`;
+    }
     const pct = Math.min(100, (record.totalScore / MAX_TOTAL_SCORE) * 100);
     finalBarFill.style.width = `${pct}%`;
     finalRankTitle.textContent = record.rankTitle;
 
     finalList.innerHTML = "";
     for (const item of record.rounds) {
+      const cObj = COLOR_BY_ID.get(item.id) || item;
       const row = document.createElement("div");
       row.className = "final-row";
 
@@ -736,16 +744,10 @@
       const sw = document.createElement("div");
       sw.className = "final-color-swatch";
       sw.style.backgroundColor = item.hex;
-      const nameCol = document.createElement("div");
-      nameCol.className = "final-color-name-col";
       const nameEl = document.createElement("span");
       nameEl.className = "final-color-name";
-      nameEl.textContent = item.name;
-      const kanaEl = document.createElement("span");
-      kanaEl.className = "final-color-kana";
-      kanaEl.textContent = item.kana;
-      nameCol.append(nameEl, kanaEl);
-      colorCol.append(sw, nameCol);
+      renderColorNameRuby(nameEl, cObj);
+      colorCol.append(sw, nameEl);
 
       const joined = document.createElement("div");
       joined.className = "final-mini-joined";
@@ -804,10 +806,17 @@
     }
 
     rankingAutoWrap.classList.remove("hidden");
-    if (record.totalScore > weekReg.score) {
+    const isBetter = Ranking.isBetterRecord(
+      record.totalScore,
+      clearTime,
+      weekReg.score,
+      weekReg.clearTime
+    );
+    if (isBetter) {
       rankingAutoText.textContent = "今週の世界ランキングを更新中...";
       const res = await Ranking.autoUpdateWeeklyRankingIfHigher({
         score: record.totalScore,
+        clearTime,
         title: record.rankTitle,
       });
       if (res.locked || res.reason === "week_locked") {
@@ -821,18 +830,29 @@
           "通信エラーのため記録更新を送信できませんでした。";
       }
     } else {
+      const regTime =
+        typeof weekReg.clearTime === "number" ? ` · ${weekReg.clearTime}s` : "";
       rankingAutoText.textContent = `今週の世界ランキング登録済み（登録名：${
         weekReg.name
-      } ／ 最高 ${Number(weekReg.score || 0).toLocaleString()} pt）`;
+      } ／ 最高 ${Number(weekReg.score || 0).toLocaleString()} pt${regTime}）`;
     }
   }
 
   function finishGame() {
     const rank = getRankInfo(state.totalScore);
     const rounds = state.history.map((item) => ({ ...item }));
+    const totalRawSec = rounds.reduce(
+      (sum, r) => sum + (Number(r.rawElapsedSec ?? r.elapsedSec) || 0),
+      0
+    );
+    const clearTime = Math.min(
+      TOTAL_ROUNDS * TIME_LIMIT_SEC,
+      Math.max(0, Math.ceil(totalRawSec))
+    );
     const gameEntry = {
       playedAt: Date.now(),
       totalScore: state.totalScore,
+      clearTime,
       rankTitle: rank.title,
       rounds,
     };
@@ -846,7 +866,9 @@
     state.totalScore = 0;
     state.history = [];
     state.latestRecord = null;
-    state.deck = createRandomDeck();
+    const session = createGameSession();
+    state.roundsPlan = session.rounds;
+    state.deck = session.rounds.map((r) => r.target);
     startRound();
   }
 
@@ -864,38 +886,31 @@
     const c = COLOR_BY_ID.get(rawRound.id);
     const name = rawRound.name || (c && c.name) || "---";
     const kana = rawRound.kana || (c && c.kana) || "---";
+    const ruby = rawRound.ruby || (c && c.ruby) || null;
     const hex = rawRound.hex || (c && c.hex) || "#808080";
     const rgb = rawRound.rgb || (c && c.rgb) || { r: 128, g: 128, b: 128 };
     const guessHex = rawRound.guessHex || null;
     const guessRgb = rawRound.guessRgb || null;
     const score = Math.max(0, Math.round(Number(rawRound.score) || 0));
-    const colorBonus = Math.max(
-      0,
-      Math.round(Number(rawRound.colorBonus) || 0)
-    );
-    const timeBonus = Math.max(0, Math.round(Number(rawRound.timeBonus) || 0));
     const elapsedSec =
       typeof rawRound.elapsedSec === "number" &&
       Number.isFinite(rawRound.elapsedSec)
         ? Math.min(TIME_LIMIT_SEC, Math.max(0, rawRound.elapsedSec))
         : TIME_LIMIT_SEC;
     const isUnselectedTimeout = Boolean(rawRound.isUnselectedTimeout) || !guessHex;
-    const isExact = Boolean(rawRound.isExact) || colorBonus >= 4500;
     const isPerfect = Boolean(rawRound.isPerfect) || score === MAX_ROUND_SCORE;
 
     return {
       id: rawRound.id || "",
       name,
       kana,
+      ruby,
       hex,
       rgb,
       guessHex,
       guessRgb,
       score,
-      colorBonus,
-      timeBonus,
       elapsedSec,
-      isExact,
       isPerfect,
       isUnselectedTimeout,
     };
@@ -913,7 +928,7 @@
     historyDetailView.classList.remove("hidden");
 
     historyDetailSwatch.style.backgroundColor = detail.hex;
-    historyDetailTitle.textContent = `${detail.name}（${detail.kana}）`;
+    renderColorNameRuby(historyDetailTitle, detail);
     historyDetailSub.textContent = detail.hex;
     historyDetailTimeoutNote.classList.toggle(
       "hidden",
@@ -923,11 +938,6 @@
     historyDetailScore.textContent = detail.score.toLocaleString();
     historyDetailPerfect.classList.toggle("hidden", !detail.isPerfect);
     historyDetailTimeup.classList.toggle("hidden", !detail.isUnselectedTimeout);
-    applyScoreBreakdownPills(
-      historyPillColorBonus,
-      historyPillTimeBonus,
-      detail
-    );
 
     if (detail.guessHex && detail.guessRgb) {
       historyChipGuess.style.backgroundColor = rgbStr(detail.guessRgb);
@@ -972,9 +982,11 @@
       const rankPill = document.createElement("span");
       rankPill.className = "history-rank-pill";
       rankPill.textContent = game.rankTitle || "---";
+      const timeSuffix =
+        typeof game.clearTime === "number" ? ` · ${game.clearTime}s` : "";
       const totalEl = document.createElement("span");
       totalEl.className = "history-total";
-      totalEl.textContent = `${Number(game.totalScore || 0).toLocaleString()} pt`;
+      totalEl.textContent = `${Number(game.totalScore || 0).toLocaleString()} pt${timeSuffix}`;
       right.append(rankPill, totalEl);
       head.append(dateEl, right);
 
@@ -997,7 +1009,7 @@
 
         const nameEl = document.createElement("span");
         nameEl.className = "history-color-name";
-        nameEl.textContent = `${resolved.name}（${resolved.kana}）`;
+        renderColorNameRuby(nameEl, resolved);
 
         const joined = document.createElement("div");
         joined.className = "history-mini-joined";
@@ -1110,11 +1122,15 @@
         userCol.appendChild(titleEl);
       }
 
+      const timeStr =
+        typeof entry.clearTime === "number" && Number.isFinite(entry.clearTime)
+          ? ` · ${Math.max(0, Math.round(entry.clearTime))}s`
+          : "";
       const scoreEl = document.createElement("span");
       scoreEl.className = "ranking-user-score";
       scoreEl.textContent = `${Math.round(
         Number(entry.score) || 0
-      ).toLocaleString()} pt`;
+      ).toLocaleString()} pt${timeStr}`;
 
       row.append(posEl, userCol, scoreEl);
       rankingList.appendChild(row);
@@ -1196,6 +1212,7 @@
     const res = await Ranking.submitWeeklyRanking({
       name: safeName,
       score: state.latestRecord.totalScore,
+      clearTime: formatClearTimeSec(state.latestRecord.clearTime),
       title: state.latestRecord.rankTitle || "特級Iro-Guesser",
     });
 
@@ -1230,16 +1247,16 @@
     MAX_ROUND_SCORE,
     MAX_TOTAL_SCORE,
     RANK_QUALIFY_SCORE,
-    RECENT_COLORS_MAX,
+    RECENT_MAX_BY_DIFF,
     VALID_POOL,
-    createRandomDeck,
+    createGameSession,
     calculateColorRoundScore,
     getRankInfo,
     buildShareText,
     loadHistoryStore,
     recordCompletedGame,
-    loadRecentColorIds,
-    saveRecentColorIds,
+    loadRecentByDiff,
+    saveRecentByDiff,
     recordRecentColorId,
     renderFinalScreen,
     finishGame,
@@ -1250,6 +1267,7 @@
     showHistoryListView,
     openRankingModal,
     renderTimerUi,
+    renderRuby,
     getCurrentState: () => state,
   };
 
