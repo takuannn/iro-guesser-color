@@ -145,7 +145,7 @@
     return `TIME：${normalizeClearTimeSec(val).toFixed(1)} s`;
   }
 
-  // --- ルビ描画ヘルパー（すべての漢字に安全に<ruby><rt>を付与） ---
+  // --- ルビ描画ヘルパー（答え合わせ・リザルト・履歴の漢字に<ruby><rt>を付与） ---
   function renderRuby(el, itemOrText, fallbackKana) {
     if (!el) return;
     el.innerHTML = "";
@@ -520,7 +520,8 @@
     previewReveal.classList.add("hidden");
     revealTimeoutNote.classList.add("hidden");
 
-    renderColorNameRuby(targetColorName, target);
+    // 出題中（回答前）はふりがなを非表示にし、漢字色名のみ表示
+    targetColorName.textContent = target.name;
     renderPaletteButtons();
 
     btnAction.textContent = "色を選択してください";

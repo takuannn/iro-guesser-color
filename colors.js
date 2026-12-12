@@ -3397,6 +3397,8 @@
 ];
 
   const DIFFICULTY_ORDER = ["beginner", "intermediate", "advanced"];
+  const MIN_PALETTE_DELTA_E00 = 8.0;
+  const FALLBACK_PALETTE_DELTA_E00 = 6.0;
 
   function srgbToLinear(u) {
     const x = u / 255;
@@ -3567,7 +3569,14 @@
     return oldest[0] || diffItems[0] || null;
   }
 
-  function buildRoundPalette(target, pool, usedIds, rng, minDe00 = 14.0, enforceHue = true) {
+  function buildRoundPalette(
+    target,
+    pool,
+    usedIds,
+    rng,
+    minDe00 = MIN_PALETTE_DELTA_E00,
+    enforceHue = true
+  ) {
     for (let attempt = 0; attempt < 30; attempt++) {
       const picked = [target];
       const candidates = shuffleFisherYates(
@@ -3601,7 +3610,14 @@
       const rounds = [];
       let failed = false;
       for (const target of targets) {
-        const pal = buildRoundPalette(target, pool, usedIds, rng, 14.0, true);
+        const pal = buildRoundPalette(
+          target,
+          pool,
+          usedIds,
+          rng,
+          MIN_PALETTE_DELTA_E00,
+          true
+        );
         if (!pal) {
           failed = true;
           break;
@@ -3614,15 +3630,21 @@
       }
     }
 
-    // Fallback: relax ΔE00 slightly (11.5) while keeping disjoint 48 colors and hue balance
+    // Fallback: relax ΔE00 slightly while keeping disjoint 48 colors and hue balance
     const targets = DIFFICULTY_ORDER.map((diff) =>
       pickDifficultyTarget(pool, diff, recentByDiff[diff], rng)
     );
     const usedIds = new Set(targets.map((t) => t.id));
     const rounds = targets.map((target) => {
       const pal =
-        buildRoundPalette(target, pool, usedIds, rng, 11.5, true) ||
-        buildRoundPalette(target, pool, usedIds, rng, 0, false);
+        buildRoundPalette(
+          target,
+          pool,
+          usedIds,
+          rng,
+          FALLBACK_PALETTE_DELTA_E00,
+          true
+        ) || buildRoundPalette(target, pool, usedIds, rng, 0, false);
       if (pal) {
         for (const item of pal) usedIds.add(item.id);
       }
@@ -3634,8 +3656,22 @@
   function generateKarutaPalette(targetColor, pool = getValidColorPool(), rng = Math.random) {
     const used = new Set([targetColor.id]);
     return (
-      buildRoundPalette(targetColor, pool, used, rng, 14.0, true) ||
-      buildRoundPalette(targetColor, pool, used, rng, 11.5, true) ||
+      buildRoundPalette(
+        targetColor,
+        pool,
+        used,
+        rng,
+        MIN_PALETTE_DELTA_E00,
+        true
+      ) ||
+      buildRoundPalette(
+        targetColor,
+        pool,
+        used,
+        rng,
+        FALLBACK_PALETTE_DELTA_E00,
+        true
+      ) ||
       buildRoundPalette(targetColor, pool, used, rng, 0, false)
     );
   }
@@ -3643,6 +3679,7 @@
   window.IroGuesserColors = {
     COLORS,
     DIFFICULTY_ORDER,
+    MIN_PALETTE_DELTA_E00,
     rgbToLab,
     ciede2000,
     rgbToOklab,
