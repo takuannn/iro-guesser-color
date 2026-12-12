@@ -5,17 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Iro-Guesser</title>
   <meta name="description" content="日本の伝統色（JIS慣用色名）の色名をヒントに16色カルタから元の色を当てるカラークイズ「Iro-Guesser」" />
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
   <div class="app-shell">
     <main id="app-card" class="app-card">
-      <!-- ヘッダー：中央揃えタイトル（サブタイトル無し） ＋ サブバー（3連進捗ドット・BEST SCORE） -->
+      <!-- ヘッダー：中央揃えタイトル（サブタイトル無し） ＋ サブバー（5連進捗ドット・BEST SCORE） -->
       <header class="top-header">
         <h1 class="app-title">Iro-Guesser</h1>
         <div class="sub-bar">
           <div id="hud-progress-dots" class="progress-dots" role="status" aria-label="進行状況">
             <span class="progress-dot is-active"></span>
+            <span class="progress-dot"></span>
+            <span class="progress-dot"></span>
             <span class="progress-dot"></span>
             <span class="progress-dot"></span>
           </div>
@@ -89,7 +91,7 @@
           </div>
           <div class="final-score-line">
             <span id="final-total" class="final-total">0</span>
-            <span class="final-max">/ 15,000 pt</span>
+            <span class="final-max">/ 25,000 pt</span>
             <span id="final-clear-time" class="final-clear-time"></span>
           </div>
           <div class="final-bar-track">
@@ -106,7 +108,7 @@
         <!-- ウィークリー世界ランキング挑戦・自動更新・ロック・昇格案内 -->
         <div id="ranking-qualify-box" class="ranking-qualify-box">
           <div id="ranking-form-wrap" class="ranking-form-wrap hidden">
-            <div class="ranking-qualify-head">🏆 13,000pt到達！世界TOP10に挑戦</div>
+            <div class="ranking-qualify-head">🏆 21,000pt到達！世界TOP10に挑戦</div>
             <div class="ranking-input-row">
               <input
                 id="input-player-name"
@@ -214,9 +216,9 @@
     </div>
   </div>
 
-  <script src="colors.js?v=3"></script>
-  <script src="firebase-config.js?v=3"></script>
-  <script src="ranking.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <script src="colors.js?v=4"></script>
+  <script src="firebase-config.js?v=4"></script>
+  <script src="ranking.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

@@ -1,11 +1,12 @@
 (function () {
   "use strict";
 
-  const TOTAL_ROUNDS = 3;
+  const TOTAL_ROUNDS = 5;
   const TIME_LIMIT_SEC = 30.0;
   const MAX_ROUND_SCORE = 5000;
   const MAX_TOTAL_SCORE = TOTAL_ROUNDS * MAX_ROUND_SCORE;
-  const RANK_QUALIFY_SCORE = 13000;
+  const MAX_TOTAL_TIME_SEC = TOTAL_ROUNDS * TIME_LIMIT_SEC;
+  const RANK_QUALIFY_SCORE = 21000;
   const MAX_HISTORY_ITEMS = 10;
   const RECENT_MAX_BY_DIFF = {
     beginner: 12,
@@ -13,7 +14,7 @@
     advanced: 20,
   };
 
-  const HISTORY_STORAGE_KEY = "iro_guesser_colors_v2_history";
+  const HISTORY_STORAGE_KEY = "iro_guesser_colors_v3_history";
   const RECENT_COLORS_STORAGE_KEY = "iro_guesser_colors_v2_recent_diff";
   const PLAYER_NAME_STORAGE_KEY = "iro_guesser_colors_player_name";
   const PUBLIC_URL = "https://takuannn.github.io/iro-guesser-color/";
@@ -23,7 +24,6 @@
     DIFFICULTY_ORDER,
     rgbToOklab,
     oklabDeltaE,
-    shuffleFisherYates,
     getValidColorPool,
     createColorGameSession,
   } = window.IroGuesserColors;
@@ -138,7 +138,7 @@
   function normalizeClearTimeSec(val) {
     const num = Number(val);
     if (!Number.isFinite(num)) return 0;
-    return Math.min(90.0, Math.max(0, Math.round(num * 10) / 10));
+    return Math.min(MAX_TOTAL_TIME_SEC, Math.max(0, Math.round(num * 10) / 10));
   }
 
   function formatTimeLabel(val) {
@@ -187,7 +187,7 @@
     }
   }
 
-  // --- 難易度別クールダウン ＆ 3問セッション生成 ---
+  // --- 難易度別クールダウン ＆ 5問セッション生成 ---
   function emptyRecentMap() {
     return { beginner: [], intermediate: [], advanced: [] };
   }
@@ -367,37 +367,38 @@
     };
   }
 
+  // 25,000点満点基準のシリーズ共通6段階称号（3,000点刻み）
   function getRankInfo(totalScore) {
-    if (totalScore >= 14000) {
+    if (totalScore >= 24000) {
       return { title: "伝説のIro-Master", next: null };
     }
-    if (totalScore >= 13000) {
+    if (totalScore >= 21000) {
       return {
         title: "特級Iro-Guesser",
-        next: { title: "伝説のIro-Master", min: 14000 },
+        next: { title: "伝説のIro-Master", min: 24000 },
       };
     }
-    if (totalScore >= 11000) {
+    if (totalScore >= 18000) {
       return {
         title: "熟練の色探究者",
-        next: { title: "特級Iro-Guesser", min: 13000 },
+        next: { title: "特級Iro-Guesser", min: 21000 },
       };
     }
-    if (totalScore >= 9000) {
+    if (totalScore >= 15000) {
       return {
         title: "エリート色戦士",
-        next: { title: "熟練の色探究者", min: 11000 },
+        next: { title: "熟練の色探究者", min: 18000 },
       };
     }
-    if (totalScore >= 7000) {
+    if (totalScore >= 12000) {
       return {
         title: "駆け出し色マニア",
-        next: { title: "エリート色戦士", min: 9000 },
+        next: { title: "エリート色戦士", min: 15000 },
       };
     }
     return {
       title: "期待のルーキー",
-      next: { title: "駆け出し色マニア", min: 7000 },
+      next: { title: "駆け出し色マニア", min: 12000 },
     };
   }
 
@@ -520,7 +521,7 @@
     previewReveal.classList.add("hidden");
     revealTimeoutNote.classList.add("hidden");
 
-    // 出題中（回答前）はふりがなを非表示にし、漢字色名のみ表示
+    // 出題中（回答前）はふりがな非表示（漢字色名のみ）
     targetColorName.textContent = target.name;
     renderPaletteButtons();
 
@@ -1254,9 +1255,11 @@
 
   // テスト用ヘルパー公開
   window.IroGuesserColorApp = {
+    TOTAL_ROUNDS,
     TIME_LIMIT_SEC,
     MAX_ROUND_SCORE,
     MAX_TOTAL_SCORE,
+    MAX_TOTAL_TIME_SEC,
     RANK_QUALIFY_SCORE,
     RECENT_MAX_BY_DIFF,
     VALID_POOL,

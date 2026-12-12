@@ -3397,6 +3397,13 @@
 ];
 
   const DIFFICULTY_ORDER = ["beginner", "intermediate", "advanced"];
+  const ROUND_DIFFICULTIES = [
+    "beginner",
+    "intermediate",
+    "intermediate",
+    "advanced",
+    "advanced",
+  ];
   const MIN_PALETTE_DELTA_E00 = 8.0;
   const FALLBACK_PALETTE_DELTA_E00 = 6.0;
 
@@ -3547,8 +3554,17 @@
     );
   }
 
-  function pickDifficultyTarget(pool, diff, recentIds, rng) {
-    const diffItems = pool.filter((c) => c.difficulty === diff);
+  function pickDifficultyTarget(
+    pool,
+    diff,
+    recentIds,
+    rng,
+    excludeIds = new Set()
+  ) {
+    const diffItems = pool.filter(
+      (c) => c.difficulty === diff && !excludeIds.has(c.id)
+    );
+    if (diffItems.length === 0) return null;
     const validIds = new Set(diffItems.map((c) => c.id));
     const cleanRecent = [];
     const recentSet = new Set();
@@ -3565,8 +3581,30 @@
     );
     if (fresh.length > 0) return fresh[0];
     const byId = new Map(diffItems.map((c) => [c.id, c]));
-    const oldest = cleanRecent.slice().reverse().map((id) => byId.get(id)).filter(Boolean);
+    const oldest = cleanRecent
+      .slice()
+      .reverse()
+      .map((id) => byId.get(id))
+      .filter(Boolean);
     return oldest[0] || diffItems[0] || null;
+  }
+
+  function pickSessionTargets(pool, recentByDiff, rng) {
+    const targets = [];
+    const reservedIds = new Set();
+    for (const diff of ROUND_DIFFICULTIES) {
+      const picked = pickDifficultyTarget(
+        pool,
+        diff,
+        recentByDiff[diff],
+        rng,
+        reservedIds
+      );
+      if (!picked) return null;
+      targets.push(picked);
+      reservedIds.add(picked.id);
+    }
+    return targets;
   }
 
   function buildRoundPalette(
@@ -3577,7 +3615,7 @@
     minDe00 = MIN_PALETTE_DELTA_E00,
     enforceHue = true
   ) {
-    for (let attempt = 0; attempt < 30; attempt++) {
+    for (let attempt = 0; attempt < 60; attempt++) {
       const picked = [target];
       const candidates = shuffleFisherYates(
         pool.filter((c) => c.id !== target.id && !usedIds.has(c.id)),
@@ -3601,10 +3639,8 @@
     const recentByDiff = options.recentByDiff || {};
 
     for (let gameTry = 0; gameTry < 40; gameTry++) {
-      const targets = DIFFICULTY_ORDER.map((diff) =>
-        pickDifficultyTarget(pool, diff, recentByDiff[diff], rng)
-      );
-      if (targets.some((t) => !t)) break;
+      const targets = pickSessionTargets(pool, recentByDiff, rng);
+      if (!targets) break;
 
       const usedIds = new Set(targets.map((t) => t.id));
       const rounds = [];
@@ -3630,10 +3666,8 @@
       }
     }
 
-    // Fallback: relax ΔE00 slightly while keeping disjoint 48 colors and hue balance
-    const targets = DIFFICULTY_ORDER.map((diff) =>
-      pickDifficultyTarget(pool, diff, recentByDiff[diff], rng)
-    );
+    // Fallback: relax ΔE00 slightly while keeping disjoint 80 colors and hue balance
+    const targets = pickSessionTargets(pool, recentByDiff, rng) || [];
     const usedIds = new Set(targets.map((t) => t.id));
     const rounds = targets.map((target) => {
       const pal =
@@ -3653,7 +3687,11 @@
     return { rounds };
   }
 
-  function generateKarutaPalette(targetColor, pool = getValidColorPool(), rng = Math.random) {
+  function generateKarutaPalette(
+    targetColor,
+    pool = getValidColorPool(),
+    rng = Math.random
+  ) {
     const used = new Set([targetColor.id]);
     return (
       buildRoundPalette(
@@ -3679,6 +3717,7 @@
   window.IroGuesserColors = {
     COLORS,
     DIFFICULTY_ORDER,
+    ROUND_DIFFICULTIES,
     MIN_PALETTE_DELTA_E00,
     rgbToLab,
     ciede2000,
